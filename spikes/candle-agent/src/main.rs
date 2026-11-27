@@ -7,8 +7,6 @@ use std::path::PathBuf;
 use std::time::Instant;
 
 use anyhow::Context;
-use memmap2::Mmap;
-use rig::candle::{CandleModel, GgufModelData};
 use rig::prelude::*;
 use rig::tool::ToolExecutionError;
 
@@ -39,34 +37,8 @@ async fn main() -> anyhow::Result<()> {
         prompt
     };
 
-    // rig-candle 自体はファイル I/O をしない。バイト列の調達はアプリ側の責務。
-    // 重み (2.3GiB) は Vec に読み込まず mmap して借用で渡す。所有バッファ版 (ModelArtifacts::Gguf) だと
-    // 「入力バッファ + 構築済みテンソル」が同時にヒープに載り、読み込みピークがチェックポイントの 2 倍を超える
     let started = Instant::now();
-    let model = tokio::task::spawn_blocking(move || -> anyhow::Result<CandleModel> {
-        let read = |name: &str| {
-            let path = model_dir.join(name);
-            std::fs::read(&path).with_context(|| format!("{} が読めません", path.display()))
-        };
-        let config = read("config.json")?;
-        let tokenizer = read("tokenizer.json")?;
-        let weights_path = model_dir.join("model.gguf");
-        let weights_file =
-            std::fs::File::open(&weights_path).with_context(|| format!("{} が開けません", weights_path.display()))?;
-        // SAFETY: 読み込み中にモデルファイルが書き換えられない前提 (models/ はアプリ専用)
-        let weights = unsafe { Mmap::map(&weights_file)? };
-        let model = CandleModel::builder_from_gguf_bytes(GgufModelData {
-            config: &config,
-            tokenizer: &tokenizer,
-            weights: &weights,
-        })
-        .temperature(0.0)
-        .seed(42)
-        .max_tokens(512)
-        .build()?;
-        Ok(model)
-    })
-    .await??;
+    let model = candle_agent::load_model(model_dir).await?;
     let load_elapsed = started.elapsed();
     eprintln!(
         "model: {} ({:?}/{:?}) load={load_elapsed:.2?}",

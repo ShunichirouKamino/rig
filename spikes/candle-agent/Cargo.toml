@@ -8,6 +8,7 @@ publish.workspace      = true
 
 [dependencies]
 anyhow  = { workspace = true }
+futures = "0.3"
 memmap2 = "0.9"
 rig     = { workspace = true, features = ["candle"] }
 tokio   = { workspace = true }

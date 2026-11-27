@@ -17,3 +17,6 @@ mise.local.toml
 *.code-workspace
 .claude/settings.local.json
 .claude/worktrees/
+
+# Windows 向けクロスビルドの成果物と、Windows へ渡すモデルの中継
+.host-models/

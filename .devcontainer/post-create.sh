@@ -10,7 +10,9 @@ sudo apt-get update
 sudo apt-get install -y \
     build-essential curl wget file pkg-config \
     libssl-dev libxdo-dev libwebkit2gtk-4.1-dev libgtk-3-dev \
-    libayatana-appindicator3-dev librsvg2-dev
+    libayatana-appindicator3-dev librsvg2-dev \
+    clang lld llvm
+# clang / lld / llvm は cargo-xwin (Windows 向けクロスビルド) が使う
 
 # 名前付きボリュームは root 所有で作られるため、作業ユーザーへ渡す
 for dir in \

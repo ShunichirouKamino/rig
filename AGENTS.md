@@ -9,6 +9,7 @@
 - `apps/`: (予定) Tauri 2 のデスクトップアプリ本体
 - `scripts/`: モデル取得などの補助スクリプト
 - `models/`: ローカルモデルの置き場 (git 管理外、devcontainer では名前付きボリューム)
+- `.host-models/` / `dist/windows/`: Windows 実機で動かすためのモデルと exe (git 管理外)
 
 ## コマンド
 
@@ -16,7 +17,9 @@
 
 ```bash
 mise run model:download   # Qwen3-4B GGUF を取得 (約 2.3GiB)
-mise run spike:candle     # 検証 1 を実行
+mise run spike:candle     # 検証 1 をコンテナ内で実行 (遅い。計測は Windows 実機で)
+mise run build:windows    # Windows 向け exe を dist/windows/ に作る
+mise run model:export     # モデルを .host-models/ (Windows から見える) に書き出す
 mise run lint
 mise run format
 mise run test
@@ -28,4 +31,5 @@ mise run test
 - `rig` は pre-1.0 でリリースごとに API が壊れる。版は `Cargo.toml` の `workspace.dependencies` で exact 固定し、上げるときは upstream の `MIGRATING.md` を読む
 - `rig` の default features は使わない (coding agent CLI や HTTP クライアントを引く)。必要な feature を明示する
 - Candle の推論は CPU のみ (CUDA/Metal 選択なし)。速度を測るときは必ず release ビルド
+- 推論の計測は Windows 実機で行う。コンテナ内は WSL2 とホストのメモリ取り合いで桁違いに遅くなる
 - `cargo clippy -- -D warnings` が通る状態を保つ

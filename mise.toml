@@ -19,6 +19,19 @@ run         = "bash scripts/download-qwen3.sh"
 description = "検証 1: Candle によるプロセス内推論 + ツール呼び出し (引数でプロンプトを渡せる)"
 run         = "cargo run --release -p candle-agent --"
 
+# Windows 実機に Build Tools を入れずに、コンテナから MSVC ターゲットの exe を作る (cargo-xwin が CRT / SDK を取得する)
+[tasks."build:windows"]
+description = "spike を Windows 向けにクロスビルドして dist/windows/ に置く"
+run = [
+  "cargo xwin build --release -p candle-agent --target x86_64-pc-windows-msvc",
+  "mkdir -p dist/windows && cp target/x86_64-pc-windows-msvc/release/*.exe dist/windows/",
+]
+
+# models/ は名前付きボリュームで Windows から見えないため、計測用に dist/ と同じ階層の bind mount 側へ書き出す
+[tasks."model:export"]
+description = "MODEL_DIR のモデルを Windows から見える .host-models/ にコピーする (Windows では scripts/run-windows.ps1 がここを読む)"
+run         = "mkdir -p .host-models/qwen3-4b-q4-k-m && cp -v \"$MODEL_DIR\"/* .host-models/qwen3-4b-q4-k-m/"
+
 [tasks.format]
 description = "rustfmt / taplo で整形する"
 run         = ["cargo fmt --all", "git ls-files -z '*.toml' | xargs -0 taplo fmt"]
@@ -37,6 +50,7 @@ run         = "cargo test --workspace"
 
 [tools]
 # rig 0.47 の rust-version は 1.97.1
-rust             = { version = "1.98.1", components = "rustfmt,clippy" }
-"npm:@taplo/cli" = "0.7.0"
-node             = "24"
+rust               = { version = "1.98.1", components = "rustfmt,clippy", targets = "x86_64-pc-windows-msvc" }
+"cargo:cargo-xwin" = "latest"
+"npm:@taplo/cli"   = "0.7.0"
+node               = "24"
