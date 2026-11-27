@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Rig Local Chat</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="bar">
+      <div class="brand">
+        <span class="brand-name">Rig Local Chat</span>
+        <span class="brand-sub">Qwen3-4B · CPU · オフライン</span>
+      </div>
+      <div class="bar-right">
+        <span id="status" class="status status-notLoaded">モデル未読み込み</span>
+        <button id="load" class="primary" type="button" title="Qwen3-4B を読み込む (メモリを 6GB 強使います)">モデルを読み込む</button>
+        <button id="reset" class="ghost" type="button" title="会話履歴を消す">新しい会話</button>
+      </div>
+    </header>
+
+    <main id="log" class="log" aria-live="polite">
+      <div class="empty" id="empty">
+        <p class="empty-title">このPCの中だけで動くAIエージェント</p>
+        <p>推論はこのアプリのプロセス内 (CPU) で行います。ネットワークには接続しません。</p>
+        <p class="hint">右上の「モデルを読み込む」から始めてください (初回 10〜20 秒、メモリを 6GB 強使います)。</p>
+        <div class="suggestions">
+          <button type="button" class="suggestion">123 と 456 を足して、その結果に 7 を掛けて</button>
+          <button type="button" class="suggestion">今日は何曜日？</button>
+          <button type="button" class="suggestion">Rust の所有権を 3 文で説明して</button>
+        </div>
+      </div>
+    </main>
+
+    <form id="composer" class="composer">
+      <textarea id="input" rows="1" placeholder="メッセージを入力 (Enter で送信 / Shift+Enter で改行)" disabled></textarea>
+      <button id="send" type="submit" disabled>送信</button>
+    </form>
+
+    <script src="main.js"></script>
+  </body>
+</html>

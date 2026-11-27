@@ -9,7 +9,7 @@ Ollama などの外部サーバーを立てず、アプリのバイナリの中�
 |---|---|---|---|
 | 1 | Candle (rig-candle) でプロセス内推論し、Agent にツールを呼ばせられるか。速度とメモリは？ | `spikes/candle-agent` | 済 (動く。下記) |
 | 2 | ローカル埋め込み + SQLite (sqlite-vec) で RAG が組めるか | — | 未着手 |
-| 3 | Tauri 2 に組み込み、ストリーミングでチャット UI に流せるか | — | 未着手 |
+| 3 | Tauri 2 に組み込み、ストリーミングでチャット UI に流せるか | `apps/desktop` | 済 (動く。下記) |
 | 4 | モデルの配布方法 (同梱 / 初回 DL) とバイナリサイズ | — | 未着手 |
 | 5 | 比較: 同じ Agent を Ollama / クラウド LLM に差し替える | — | 未着手 |
 
@@ -35,10 +35,16 @@ mise run model:export     # モデルを Windows から見える .host-models/ �
 ```
 
 ```powershell
-# Windows 側 (メモリ 6GB 強を使うので、Docker Desktop / WSL は止めておくと安全)
-powershell -ExecutionPolicy Bypass -File scriptsun-windows.ps1                       # エージェント
-powershell -ExecutionPolicy Bypass -File scriptsun-windows.ps1 "17 と 25 を掛けて"   # プロンプト指定
-powershell -ExecutionPolicy Bypass -File scriptsun-windows.ps1 -Bench                # 計測
+# Windows 側: デスクトップアプリ (ダブルクリックでも可)。モデルは exe 隣の models\ か .host-models\ を探す
+.\dist\windowsig-local-chat.exe
+
+# Windows 側: CLI の spike (メモリ 6GB 強を使うので、Docker Desktop / WSL は止めておくと安全)
+powershell -ExecutionPolicy Bypass -File scripts
+un-windows.ps1                       # エージェント
+powershell -ExecutionPolicy Bypass -File scripts
+un-windows.ps1 "17 と 25 を掛けて"   # プロンプト指定
+powershell -ExecutionPolicy Bypass -File scripts
+un-windows.ps1 -Bench                # 計測
 ```
 
 ## 検証ログ
@@ -67,3 +73,23 @@ powershell -ExecutionPolicy Bypass -File scriptsun-windows.ps1 -Bench          
   ビルドはコンテナ (cargo-xwin で Windows 向けクロスビルド)、実行は Windows ネイティブに分けた
 - Candle 0.11 は AVX2/FMA を実行時判定するので `target-cpu` 指定は不要。スレッド数 (`CANDLE_NUM_THREADS` 8 / 16) で速度はほぼ変わらず、メモリ帯域律速
 - exe サイズ: Windows (MSVC) 13.3MB / Linux 19MB
+
+### 3. Tauri 2 のチャット画面に組み込む
+
+`apps/desktop` (Rust 側は `src/main.rs`、画面は `ui/` の素の HTML/JS)。exe 21MB。
+
+- 起動時はモデルを読まず、画面の「モデルを読み込む」で読む (起動だけならメモリ数十 MB)
+- `send_message` command が rig の `stream()` を回し、テキスト・ツール呼び出し・ツール結果・完了を Tauri の `Channel` で画面へ流す
+- 会話履歴は直近 3 往復だけ渡す (GGUF のコンテキスト上限 4096 トークン)。`PromptResponse::messages()` は入力履歴を含まない「追記分」なので、そのまま積める
+- Windows 実機 (Docker 停止時) で: 読み込み 25 秒、曜日の質問 (ツール 1 回) 24 秒、足し算→掛け算 (ツール 2 回) 31 秒
+
+ハマりどころ:
+
+- **tauri CLI を使わず `cargo build` すると画面が真っ白**: `custom-protocol` feature が無いと devUrl を読みに行く。`Cargo.toml` で明示した
+- **それでも真っ白 (この PC 固有)**: DOM / CSS / JS は正常なのに WebView2 の GPU 合成がフレームを出さない (CDP の `Page.captureScreenshot` もタイムアウト)。
+  `--disable-gpu` を WebView2 の引数に足して解消。設定ファイルの `additionalBrowserArgs` は環境変数 `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` より優先される
+- **serde の `rename_all` はタグ付き enum のバリアント名にしか効かない**。フィールド (`load_secs`) が snake_case のまま JS に届いて画面が固まった。`rename_all_fields` を併用
+- **4B モデルは「今日は何曜日？」にツールを使わず嘘をつく** (「火曜日」と回答。実際は金曜)。preamble で「日付は知らない、必ずツールを呼べ」と明示したら `current_datetime` を呼ぶようになった
+- 「足して→掛けて」で、`add` の結果を待たずに同じターンで `multiply(579, 7)` を並列に呼ぶ (先に暗算している)。結果は正しいが、ツールに任せきれてはいない
+- rig-candle の Qwen3 はツール構文を正しく解析するため 1 ターン分をバッファしてから流す。トークン単位のストリーミングにはならない
+- デバッグ: `RIG_CHAT_DEBUG_PORT=9333` で起動すると WebView2 に CDP で接続でき、画面操作・DOM 検査・スクリーンショットができる

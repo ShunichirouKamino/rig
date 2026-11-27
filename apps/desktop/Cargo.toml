@@ -1,0 +1,23 @@
+[package]
+name                   = "rig-local-chat"
+version                = "0.1.0"
+edition.workspace      = true
+rust-version.workspace = true
+license.workspace      = true
+publish.workspace      = true
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+anyhow     = { workspace = true }
+chrono     = "0.4"
+futures    = "0.3"
+memmap2    = "0.9"
+rig        = { workspace = true, features = ["candle"] }
+serde      = { version = "1", features = ["derive"] }
+serde_json = "1"
+# tauri CLI を使わず cargo (xwin) で直接ビルドするため、画面を exe に埋め込む custom-protocol を明示する。
+# これが無いと devUrl (開発サーバー) を読みに行き、ウィンドウが真っ白になる
+tauri      = { version = "2", features = ["custom-protocol"] }
+tokio      = { workspace = true, features = ["sync"] }

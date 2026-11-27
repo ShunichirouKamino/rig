@@ -21,9 +21,9 @@ run         = "cargo run --release -p candle-agent --"
 
 # Windows 実機に Build Tools を入れずに、コンテナから MSVC ターゲットの exe を作る (cargo-xwin が CRT / SDK を取得する)
 [tasks."build:windows"]
-description = "spike を Windows 向けにクロスビルドして dist/windows/ に置く"
+description = "デスクトップアプリと spike を Windows 向けにクロスビルドして dist/windows/ に置く"
 run = [
-  "cargo xwin build --release -p candle-agent --target x86_64-pc-windows-msvc",
+  "cargo xwin build --release -p rig-local-chat -p candle-agent --target x86_64-pc-windows-msvc",
   "mkdir -p dist/windows && cp target/x86_64-pc-windows-msvc/release/*.exe dist/windows/",
 ]
 

@@ -20,3 +20,5 @@ mise.local.toml
 
 # Windows 向けクロスビルドの成果物と、Windows へ渡すモデルの中継
 .host-models/
+# Tauri が capabilities から生成するスキーマ
+apps/desktop/gen/
