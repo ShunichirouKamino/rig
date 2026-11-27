@@ -1,0 +1,67 @@
+{
+  "name": "rig",
+  "remoteUser": "vscode",
+  "dockerComposeFile": "compose.yml",
+  "service": "workspace",
+  "workspaceFolder": "/workspaces/rig",
+  "overrideCommand": true,
+  "containerEnv": {
+    "HTTP_PROXY": "${localEnv:HTTP_PROXY}",
+    "HTTPS_PROXY": "${localEnv:HTTPS_PROXY}",
+    "NO_PROXY": "${localEnv:NO_PROXY}",
+    "WORKSPACE_FOLDER": "${containerWorkspaceFolder}"
+  },
+  "postCreateCommand": "bash .devcontainer/post-create.sh",
+  "waitFor": "postCreateCommand",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "rust-lang.rust-analyzer",
+        "tauri-apps.tauri-vscode",
+        "tamasfe.even-better-toml"
+      ],
+      "settings": {
+        "editor.formatOnSave": true,
+        "[rust]": {
+          "editor.defaultFormatter": "rust-lang.rust-analyzer"
+        },
+        "[toml]": {
+          "editor.defaultFormatter": "tamasfe.even-better-toml"
+        },
+        "rust-analyzer.check.command": "clippy",
+        "files.eol": "\n",
+        "files.insertFinalNewline": true
+      }
+    }
+  },
+  "mounts": [
+    // Windows の bind mount 上で cargo をビルドすると極端に遅いため、ビルド成果物は名前付きボリュームに逃がす
+    {
+      "type": "volume",
+      "source": "rig-cargo-target",
+      "target": "${containerWorkspaceFolder}/target"
+    },
+    // モデル (GGUF 数 GB) も bind mount 越しだと読み込みが遅いので名前付きボリュームに置く
+    {
+      "type": "volume",
+      "source": "rig-models",
+      "target": "${containerWorkspaceFolder}/models"
+    },
+    // mise の rust ツールは rustup を ~/.rustup / ~/.cargo へ置く (ツールチェーンと crate キャッシュ)
+    {
+      "type": "volume",
+      "source": "rig-cargo-home",
+      "target": "/home/vscode/.cargo"
+    },
+    {
+      "type": "volume",
+      "source": "rig-rustup-home",
+      "target": "/home/vscode/.rustup"
+    },
+    {
+      "type": "volume",
+      "source": "rig-mise-data",
+      "target": "/home/vscode/.local/share/mise"
+    }
+  ]
+}

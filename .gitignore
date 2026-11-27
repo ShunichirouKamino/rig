@@ -1,0 +1,19 @@
+target/
+# ローカルモデル (数 GB。scripts/download-qwen3.sh で再取得できる)
+models/
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
+node_modules/
+dist/
+
+# mise の個人用オーバーライド
+mise.local.toml
+.mise.local.toml
+
+# エディタローカル
+*.code-workspace
+.claude/settings.local.json
+.claude/worktrees/

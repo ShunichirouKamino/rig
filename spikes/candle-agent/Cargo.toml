@@ -1,0 +1,13 @@
+[package]
+name                   = "candle-agent"
+version                = "0.0.0"
+edition.workspace      = true
+rust-version.workspace = true
+license.workspace      = true
+publish.workspace      = true
+
+[dependencies]
+anyhow  = { workspace = true }
+memmap2 = "0.9"
+rig     = { workspace = true, features = ["candle"] }
+tokio   = { workspace = true }

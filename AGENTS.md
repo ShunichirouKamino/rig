@@ -1,0 +1,31 @@
+# rig
+
+[Rig](https://rig.rs/) (Rust の LLM / エージェントライブラリ) で「推論環境まで含めて完全ローカルで動くデスクトップ AI エージェント」を作るための技術検証リポジトリ。
+検証の目的と結果は `README.md` に置く。ここには作業時の約束だけを置く。
+
+## 構成
+
+- `spikes/<name>/`: 検証ごとの使い捨て crate。1 つの検証で 1 つの問いに答える
+- `apps/`: (予定) Tauri 2 のデスクトップアプリ本体
+- `scripts/`: モデル取得などの補助スクリプト
+- `models/`: ローカルモデルの置き場 (git 管理外、devcontainer では名前付きボリューム)
+
+## コマンド
+
+タスクの正は `mise.toml` の `[tasks]`。ここに複製せず `mise.toml` を読む。
+
+```bash
+mise run model:download   # Qwen3-4B GGUF を取得 (約 2.3GiB)
+mise run spike:candle     # 検証 1 を実行
+mise run lint
+mise run format
+mise run test
+```
+
+## 書き方
+
+- コメント・文書・コミットメッセージは日本語。識別子は英語
+- `rig` は pre-1.0 でリリースごとに API が壊れる。版は `Cargo.toml` の `workspace.dependencies` で exact 固定し、上げるときは upstream の `MIGRATING.md` を読む
+- `rig` の default features は使わない (coding agent CLI や HTTP クライアントを引く)。必要な feature を明示する
+- Candle の推論は CPU のみ (CUDA/Metal 選択なし)。速度を測るときは必ず release ビルド
+- `cargo clippy -- -D warnings` が通る状態を保つ

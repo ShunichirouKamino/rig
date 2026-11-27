@@ -1,0 +1,4 @@
+[formatting]
+reorder_keys  = false
+align_entries = true
+column_width  = 120

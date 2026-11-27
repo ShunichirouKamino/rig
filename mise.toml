@@ -1,0 +1,42 @@
+[settings]
+minimum_release_age = "3d"
+
+[env]
+# WebKitGTK をコンテナ (GPU なし・WSLg 経由) で動かすための回避。Windows 実機では読まれない
+WEBKIT_DISABLE_DMABUF_RENDERER  = "1"
+WEBKIT_DISABLE_COMPOSITING_MODE = "1"
+# ローカルモデルの置き場所 (devcontainer では名前付きボリューム)
+MODEL_DIR = "{{config_root}}/models/qwen3-4b-q4-k-m"
+
+# ---- タスクの契約: ここが入口の正 ----
+
+[tasks."model:download"]
+description = "Qwen3-4B (Q4_K_M GGUF, 約 2.3GiB) を MODEL_DIR に取得してハッシュ検証する"
+run         = "bash scripts/download-qwen3.sh"
+
+# Candle の推論は debug ビルドだと桁違いに遅いため release で動かす
+[tasks."spike:candle"]
+description = "検証 1: Candle によるプロセス内推論 + ツール呼び出し (引数でプロンプトを渡せる)"
+run         = "cargo run --release -p candle-agent --"
+
+[tasks.format]
+description = "rustfmt / taplo で整形する"
+run         = ["cargo fmt --all", "git ls-files -z '*.toml' | xargs -0 taplo fmt"]
+
+[tasks.lint]
+description = "rustfmt / taplo / clippy の検査"
+run = [
+  "cargo fmt --all --check",
+  "git ls-files -z '*.toml' | xargs -0 taplo fmt --check",
+  "cargo clippy --workspace --all-targets -- -D warnings",
+]
+
+[tasks.test]
+description = "cargo test (モデル不要の単体テストのみ)"
+run         = "cargo test --workspace"
+
+[tools]
+# rig 0.47 の rust-version は 1.97.1
+rust             = { version = "1.98.1", components = "rustfmt,clippy" }
+"npm:@taplo/cli" = "0.7.0"
+node             = "24"

@@ -1,0 +1,23 @@
+name: rig
+
+services:
+  workspace:
+    image: mcr.microsoft.com/devcontainers/base:ubuntu24.04
+    init: true
+    security_opt:
+      - seccomp:unconfined
+      - apparmor:unconfined
+    environment:
+      # WSLg 経由でコンテナ内の GUI (tauri dev のウィンドウ) を Windows 側に出す。
+      # ソケットは下の volumes で持ち込む。無い環境では tauri dev がウィンドウを開けないだけで、
+      # cargo build / test / spike の実行には影響しない
+      DISPLAY: ':0'
+      WAYLAND_DISPLAY: wayland-0
+      XDG_RUNTIME_DIR: /mnt/wslg/runtime-dir
+      PULSE_SERVER: /mnt/wslg/PulseServer
+    volumes:
+      - ..:/workspaces/rig:cached
+      # Docker Desktop (WSL2 backend) はホストの WSLg を /run/desktop/mnt/host/wslg に見せる。
+      # WSL 上の Docker Engine を直接使う場合は /mnt/wslg に読み替える
+      - /run/desktop/mnt/host/wslg:/mnt/wslg
+      - /run/desktop/mnt/host/wslg/.X11-unix:/tmp/.X11-unix

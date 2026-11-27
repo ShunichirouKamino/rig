@@ -1,0 +1,20 @@
+[workspace]
+resolver = "3"
+members  = ["spikes/*"]
+
+[workspace.package]
+edition      = "2024"
+rust-version = "1.97.1"
+license      = "MIT"
+publish      = false
+
+[workspace.dependencies]
+anyhow = "1"
+# rig は pre-1.0 でリリースごとに API が壊れるため exact で固定する。
+# default features は coding agent CLI (rig-cli) や HTTP クライアントまで引くので切り、必要な分だけ足す
+rig   = { version = "=0.47.1", default-features = false, features = ["agent", "derive"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+
+# 依存 crate (candle など) は dev ビルドでも最適化する。推論がまともな速度になる
+[profile.dev.package."*"]
+opt-level = 3
