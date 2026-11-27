@@ -20,8 +20,14 @@ scraper    = "0.22"
 rig        = { workspace = true, features = ["candle"] }
 serde      = { version = "1", features = ["derive"] }
 serde_json = "1"
+# Claude Code ウォッチャー: セッションの PID が生きているか、メモリ使用量
+sysinfo = "0.40"
 # tauri CLI を使わず cargo (xwin) で直接ビルドするため、画面を exe に埋め込む custom-protocol を明示する。
 # これが無いと devUrl (開発サーバー) を読みに行き、ウィンドウが真っ白になる
 tauri = { version = "2", features = ["custom-protocol"] }
-tokio = { workspace = true, features = ["sync"] }
-url   = "2"
+# フォルダ整理: フォルダ選択ダイアログ
+tauri-plugin-dialog = "2"
+tokio               = { workspace = true, features = ["sync"] }
+url                 = "2"
+# フォルダ整理: 走査
+walkdir = "2"

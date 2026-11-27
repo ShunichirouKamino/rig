@@ -6,7 +6,10 @@
 ## 構成
 
 - `spikes/<name>/`: 検証ごとの使い捨て crate。1 つの検証で 1 つの問いに答える
-- `apps/desktop/`: Tauri 2 のチャットアプリ (Rust: `src/`、画面: `ui/` の素の HTML/JS。ビルドなしでそのまま埋め込む)
+- `apps/desktop/`: Tauri 2 のデスクトップアプリ (Rust: `src/`、画面: `ui/` の素の HTML/JS。ビルドなしでそのまま埋め込む)
+  - ポータルから チャット (`main.rs`) / Claude Code ウォッチャー (`watch.rs`) / フォルダ整理 (`folder.rs`) を選ぶ。LLM の 1 回生成は `llm.rs`
+  - 小さいモデルの出力を画面で使うときは、固定形式で答えさせて画面側で解析する (自由記述の Markdown は崩れる)
+  - フォルダ整理はファイルを消さない。開くのは直近の走査結果に含まれるパスだけ
 - `scripts/`: モデル取得などの補助スクリプト
 - `models/`: ローカルモデルの置き場 (git 管理外、devcontainer では名前付きボリューム)
 - `.host-models/` / `dist/windows/`: Windows 実機で動かすためのモデルと exe (git 管理外)
@@ -24,6 +27,10 @@ mise run lint
 mise run format
 mise run test
 ```
+
+## 公開リポジトリでの注意
+
+- ウォッチャーの画面やスクリーンショットには実際の作業記録が写る。コミットしない
 
 ## 書き方
 

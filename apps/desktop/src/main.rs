@@ -1,11 +1,17 @@
-//! 検証 3: rig + rig-candle のエージェントを Tauri 2 のチャット画面に組み込む。
-//! 推論はすべてこのプロセス内 (CPU) で行い、外部サーバーやネットワークは使わない。
+//! 検証 3: rig + rig-candle のエージェントを Tauri 2 のデスクトップアプリに組み込む。
+//! 推論はすべてこのプロセス内 (CPU) で行う。ポータルから次の機能を選ぶ:
+//! - チャット (ツール呼び出し付きエージェント)
+//! - Claude Code ウォッチャー (`watch.rs`)
+//! - フォルダ整理アシスタント (`folder.rs`)
 
 // リリースビルドではコンソールウィンドウを出さない
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod folder;
+mod llm;
 mod model;
 mod tools;
+mod watch;
 
 use std::collections::VecDeque;
 use std::time::Instant;
@@ -49,7 +55,7 @@ enum ModelStatus {
 /// 1 回の送信に対して画面へ流すイベント (Tauri の Channel で順序どおりに届く)
 #[derive(Clone, Serialize)]
 #[serde(tag = "event", rename_all = "camelCase", rename_all_fields = "camelCase")]
-enum ChatEvent {
+pub(crate) enum ChatEvent {
     /// 応答テキストの断片
     Text { text: String },
     /// ツールを呼び出した
@@ -64,11 +70,24 @@ enum ChatEvent {
     Done { elapsed_secs: f64 },
 }
 
-struct AppState {
+pub(crate) struct AppState {
     status: RwLock<ModelStatus>,
     model: RwLock<Option<CandleModel>>,
     /// 1 往復ぶんの transcript (prompt + アシスタント + ツール結果) を 1 要素として持つ
     history: Mutex<VecDeque<Vec<Message>>>,
+    /// フォルダ整理: 直近の走査結果 (LLM の材料と、エクスプローラーで開いてよい場所の判定に使う)
+    last_scan: Mutex<Option<folder::ScanReport>>,
+}
+
+impl AppState {
+    /// 読み込み済みのモデル (未読み込みなら画面に出すメッセージを返す)
+    pub(crate) async fn current_model(&self) -> Result<CandleModel, String> {
+        self.model
+            .read()
+            .await
+            .clone()
+            .ok_or_else(|| "モデルがまだ読み込まれていません。右上の「モデルを読み込む」を押してください".to_string())
+    }
 }
 
 #[tauri::command]
@@ -98,12 +117,7 @@ async fn reset_conversation(state: State<'_, AppState>) -> Result<(), String> {
 
 #[tauri::command]
 async fn send_message(message: String, on_event: Channel<ChatEvent>, state: State<'_, AppState>) -> Result<(), String> {
-    let model = state
-        .model
-        .read()
-        .await
-        .clone()
-        .ok_or("モデルがまだ読み込まれていません")?;
+    let model = state.current_model().await?;
     // 同時に 1 つの会話だけを流す (rig-candle の既定の同時実行数も 1)
     let mut history = state.history.lock().await;
     let flat_history: Vec<Message> = history.iter().flatten().cloned().collect();
@@ -235,12 +249,20 @@ fn main() {
             status: RwLock::new(ModelStatus::NotLoaded),
             model: RwLock::new(None),
             history: Mutex::new(VecDeque::new()),
+            last_scan: Mutex::new(None),
         })
+        .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             model_status,
             load_model,
             reset_conversation,
-            send_message
+            send_message,
+            watch::claude_sessions,
+            watch::claude_insight,
+            folder::known_folders,
+            folder::scan_folder,
+            folder::analyze_folder,
+            folder::open_in_explorer
         ])
         .run(tauri::generate_context!())
         .expect("Tauri アプリの起動に失敗しました");

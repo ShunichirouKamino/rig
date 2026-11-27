@@ -8,35 +8,113 @@
   </head>
   <body>
     <header class="bar">
-      <div class="brand">
-        <span class="brand-name">Rig Local Chat</span>
-        <span class="brand-sub">Qwen3-4B · CPU · オフライン</span>
+      <div class="bar-left">
+        <button id="back" class="ghost" type="button" hidden title="ポータルに戻る">← ポータル</button>
+        <div class="brand">
+          <span class="brand-name" id="view-title">Rig Local AI</span>
+          <span class="brand-sub">Qwen3-4B · CPU · このPCの中だけで推論</span>
+        </div>
       </div>
       <div class="bar-right">
         <span id="status" class="status status-notLoaded">モデル未読み込み</span>
         <button id="load" class="primary" type="button" title="Qwen3-4B を読み込む (メモリを 6GB 強使います)">モデルを読み込む</button>
-        <button id="reset" class="ghost" type="button" title="会話履歴を消す">新しい会話</button>
+        <button id="reset" class="ghost" type="button" title="会話履歴を消す" hidden>新しい会話</button>
       </div>
     </header>
 
-    <main id="log" class="log" aria-live="polite">
-      <div class="empty" id="empty">
-        <p class="empty-title">このPCの中だけで動くAIエージェント</p>
-        <p>推論はこのアプリのプロセス内 (CPU) で行います。ネットワークには接続しません。</p>
-        <p class="hint">右上の「モデルを読み込む」から始めてください (初回 10〜20 秒、メモリを 6GB 強使います)。</p>
-        <div class="suggestions">
-          <button type="button" class="suggestion">123 と 456 を足して、その結果に 7 を掛けて</button>
-          <button type="button" class="suggestion">今日は何曜日？</button>
-          <button type="button" class="suggestion">Rust の所有権を 3 文で説明して</button>
+    <!-- ポータル -->
+    <main id="view-home" class="view home">
+      <div class="home-inner">
+        <p class="home-title">このPCの中だけで動く AI</p>
+        <p class="home-lead">
+          推論はこのアプリのプロセス内 (CPU) で行います。会話の記録やフォルダ構成のような私的な情報を、外部のサービスに送らずに読み解けます。
+        </p>
+        <p class="hint">LLM を使う操作の前に、右上の「モデルを読み込む」を押してください (10〜25 秒、メモリを 6GB 強使います)。</p>
+        <div class="cards">
+          <button class="card" type="button" data-view="watch">
+            <span class="card-icon" aria-hidden="true">🛰️</span>
+            <span class="card-title">Claude Code ウォッチャー</span>
+            <span class="card-body">ローカルで動いている Claude Code のセッションとサブエージェントを一覧化。作業サマリ・次の指示の提案・詰まり検出・日報ドラフトを LLM で。</span>
+            <span class="card-tag">会話の記録を外に出さない</span>
+          </button>
+          <button class="card" type="button" data-view="folder">
+            <span class="card-icon" aria-hidden="true">🗂️</span>
+            <span class="card-title">フォルダ整理アシスタント</span>
+            <span class="card-body">フォルダ構成を走査して不要そうなファイルを洗い出し、LLM が「消してよさそう / 確認してから / 残す」に仕分け。削除は手で、場所を開くところまで。</span>
+            <span class="card-tag">ファイル名・構成を外に出さない</span>
+          </button>
+          <button class="card" type="button" data-view="chat">
+            <span class="card-icon" aria-hidden="true">💬</span>
+            <span class="card-title">チャット</span>
+            <span class="card-body">計算・現在日時・Web 検索のツールを持つエージェントと会話。ツール呼び出しの様子が見えます。</span>
+            <span class="card-tag">検索だけネットに出る</span>
+          </button>
         </div>
       </div>
     </main>
 
-    <form id="composer" class="composer">
-      <textarea id="input" rows="1" placeholder="メッセージを入力 (Enter で送信 / Shift+Enter で改行)" disabled></textarea>
-      <button id="send" type="submit" disabled>送信</button>
-    </form>
+    <!-- チャット -->
+    <section id="view-chat" class="view chat" hidden>
+      <main id="log" class="log" aria-live="polite">
+        <div class="empty" id="empty">
+          <p class="empty-title">ツールを使うローカル AI エージェント</p>
+          <div class="suggestions">
+            <button type="button" class="suggestion">123 と 456 を足して、その結果に 7 を掛けて</button>
+            <button type="button" class="suggestion">今日は何曜日？</button>
+            <button type="button" class="suggestion">Rust の所有権を 3 文で説明して</button>
+          </div>
+        </div>
+      </main>
+      <form id="composer" class="composer">
+        <textarea id="input" rows="1" placeholder="メッセージを入力 (Enter で送信 / Shift+Enter で改行)" disabled></textarea>
+        <button id="send" type="submit" disabled>送信</button>
+      </form>
+    </section>
 
+    <!-- Claude Code ウォッチャー -->
+    <section id="view-watch" class="view pane" hidden>
+      <div class="pane-inner">
+        <div class="toolbar">
+          <button id="watch-refresh" class="ghost" type="button">更新</button>
+          <label class="check"><input id="watch-auto" type="checkbox" checked /> 10 秒ごとに自動更新</label>
+          <label class="check"><input id="watch-ended" type="checkbox" /> 終了したセッションも表示</label>
+          <span id="watch-updated" class="meta"></span>
+        </div>
+        <div class="toolbar">
+          <span class="toolbar-label">LLM で読み解く (実行中のセッション全体):</span>
+          <button class="llm" type="button" data-insight="summary">作業サマリ</button>
+          <button class="llm" type="button" data-insight="blockers">詰まり検出</button>
+          <button class="llm" type="button" data-insight="report">日報ドラフト</button>
+        </div>
+        <div id="watch-output" class="output" hidden></div>
+        <div id="watch-list" class="sessions"></div>
+      </div>
+    </section>
+
+    <!-- フォルダ整理アシスタント -->
+    <section id="view-folder" class="view pane" hidden>
+      <div class="pane-inner">
+        <div class="toolbar">
+          <input id="folder-path" class="path" type="text" placeholder="整理したいフォルダのパス" spellcheck="false" />
+          <button id="folder-browse" class="ghost" type="button">参照…</button>
+          <button id="folder-scan" class="primary" type="button">走査</button>
+        </div>
+        <div class="toolbar" id="folder-known"></div>
+        <div id="folder-summary" class="summary" hidden></div>
+        <div class="toolbar" id="folder-actions" hidden>
+          <button id="folder-analyze" class="llm" type="button">LLM に仕分けてもらう</button>
+          <span class="meta">大きい順の上位候補を渡します。判断はあくまで参考に。削除はエクスプローラーで手作業で。</span>
+        </div>
+        <div id="folder-output" class="output" hidden></div>
+        <div class="toolbar" id="folder-filters" hidden></div>
+        <div id="folder-list" class="candidates"></div>
+      </div>
+    </section>
+
+    <script src="common.js"></script>
+    <script src="chat.js"></script>
+    <script src="watch.js"></script>
+    <script src="folder.js"></script>
     <script src="main.js"></script>
   </body>
 </html>
