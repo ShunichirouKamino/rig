@@ -8,7 +8,7 @@ Ollama などの外部サーバーを立てず、アプリのバイナリの中�
 | # | 問い | 場所 | 状態 |
 |---|---|---|---|
 | 1 | Candle (rig-candle) でプロセス内推論し、Agent にツールを呼ばせられるか。速度とメモリは？ | `spikes/candle-agent` | 済 (動く。下記) |
-| 2 | ローカル埋め込み + SQLite (sqlite-vec) で RAG が組めるか | — | 未着手 |
+| 2 | ローカル埋め込み + SQLite (sqlite-vec) で RAG が組めるか | `spikes/rag-sqlite` | 検索部分は済 (下記) |
 | 3 | Tauri 2 に組み込み、ストリーミングでチャット UI に流せるか | `apps/desktop` | 済 (動く。下記) |
 | 4 | モデルの配布方法 (同梱 / 初回 DL) とバイナリサイズ | — | 未着手 |
 | 5 | 比較: 同じ Agent を Ollama / クラウド LLM に差し替える | — | 未着手 |
@@ -86,7 +86,29 @@ powershell -ExecutionPolicy Bypass -File scripts\run-windows.ps1 -Bench         
 - **それでも真っ白 (この PC 固有)**: DOM / CSS / JS は正常なのに WebView2 の GPU 合成がフレームを出さない (CDP の `Page.captureScreenshot` もタイムアウト)。
   `--disable-gpu` を WebView2 の引数に足して解消。設定ファイルの `additionalBrowserArgs` は環境変数 `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` より優先される
 - **serde の `rename_all` はタグ付き enum のバリアント名にしか効かない**。フィールド (`load_secs`) が snake_case のまま JS に届いて画面が固まった。`rename_all_fields` を併用
-- **4B モデルは「今日は何曜日？」にツールを使わず嘘をつく** (「火曜日」と回答。実際は金曜)。preamble で「日付は知らない、必ずツールを呼べ」と明示したら `current_datetime` を呼ぶようになった
+- **4B モデルは「今日は何曜日？」にツールを使わず嘘をつく** (「火曜日」と回答。実際は金曜)。直前に計算の往復が履歴にあった状態での結果。
+  履歴が空の状態で同じ質問をしたときは `current_datetime` を呼んで正答した。
+  (訂正: 当初「preamble で縛ったら直った」と書いたが、その preamble 変更は置換に失敗して反映されていなかった。preamble の効果は未検証)
 - 「足して→掛けて」で、`add` の結果を待たずに同じターンで `multiply(579, 7)` を並列に呼ぶ (先に暗算している)。結果は正しいが、ツールに任せきれてはいない
 - rig-candle の Qwen3 はツール構文を正しく解析するため 1 ターン分をバッファしてから流す。トークン単位のストリーミングにはならない
 - デバッグ: `RIG_CHAT_DEBUG_PORT=9333` で起動すると WebView2 に CDP で接続でき、画面操作・DOM 検査・スクリーンショットができる
+
+### 2. ローカル埋め込み + SQLite で RAG (検索部分)
+
+`spikes/rag-sqlite`。fastembed (multilingual-e5-small, 384 次元) + `rig::sqlite` (sqlite-vec)。
+リポジトリの README / AGENTS / docs/*.md を Markdown の見出し単位 (最大 800 文字) に分割して取り込む。
+
+- Windows ネイティブ: 32 断片の埋め込みは 4.2 秒、検索は 42ms。埋め込みモデルの読み込みは 2 秒 (初回は約 470MB のダウンロードで 70 秒)
+- 「画面が真っ白になった原因は？」で、ネタ帳の該当節がスコア 0.851 で 1 位
+- e5 系は文書側に `passage: `、質問側に `query: ` を付ける約束がある
+
+ハマりどころ (cargo-xwin で Windows 向けにリンクする):
+
+- **`DirectML.lib` が無い**: ort (pyke) の Windows 向けビルド済み onnxruntime.lib は DirectML へのリンクが必須。xwin の SDK には含まれない。
+  NuGet の Microsoft.AI.DirectML からインポートライブラリを取り出して置く (`scripts/fetch-directml-lib.sh`)。実行時の DirectML.dll は Windows 標準
+- **`PathCch.lib` が無い**: SDK には `pathcch.lib` / `PATHCCH.lib` しかなく、大文字小文字を区別する Linux で見つからない。シンボリックリンクで別名を作る
+
+### 補足: Web 検索ツール (個人検証用)
+
+チャットアプリに `web_search` ツールを追加。DuckDuckGo の HTML 版 (`html.duckduckgo.com`) を取得して上位 3 件 (タイトル / URL / 要約 200 文字) を渡す。
+公式 API ではないので配布物には向かない。推論はローカルのまま、検索だけネットに出る構成。

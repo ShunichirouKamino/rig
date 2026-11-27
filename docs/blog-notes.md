@@ -92,10 +92,12 @@ Rust バックエンド
 - JS 側の `status.loadSecs.toFixed` で例外 → 状態表示が「読み込み中」のまま固まった
 - `rename_all_fields = "camelCase"` を併用して解決
 
-### 6. 4B モデルは平気で嘘をつく → preamble で縛る
+### 6. 4B モデルは平気で嘘をつく (履歴があるとツールを使わなくなる？)
 
 - 「今日は何曜日？」に、時刻ツールがあるのに使わず「火曜日」と回答 (実際は金曜)
-- preamble に「あなたは今日の日付を知らない。日付に依存する質問では必ず current_datetime を呼べ」と書いたら呼ぶようになった
+- 計算の往復が履歴にある状態で聞くと嘘、履歴が空の状態で聞くと `current_datetime` を呼んで正答した
+- preamble に「あなたは今日の日付を知らない。日付に依存する質問では必ず current_datetime を呼べ」と足した。効果は再検証が必要
+  (自分のミス談: 最初の preamble 変更は Python の文字列置換がエスケープの違いで空振りしており、「直った」と誤認していた。検証結果は差分で確かめる教訓)
 - 「足して→掛けて」は、`add` の結果を待たずに同じターンで `multiply(579, 7)` を並列に呼ぶ (先に暗算している)。答えは合うが「ツールに任せる」設計意図は守られていない
 
 ### 7. ローカルモデルではトークン単位のストリーミングにならない
@@ -137,6 +139,17 @@ while let Some(item) = stream.next().await {
 }
 ```
 
+### 8. fastembed (ONNX Runtime) を cargo-xwin で Windows 向けにリンクする
+
+- `DirectML.lib` が無い → NuGet (Microsoft.AI.DirectML) から取り出して xwin の SDK 置き場へ
+- `PathCch.lib` が無い → SDK は `pathcch.lib` (小文字)。Linux は大文字小文字を区別するのでシンボリックリンク
+- 「Windows に Build Tools を入れない」方針の代償として、C/C++ 依存が増えるたびにリンク問題を個別に潰すことになる
+
+### 9. RAG の実測 (検証 2)
+
+- 32 断片の埋め込み 4.2 秒、検索 42ms、埋め込みモデル (multilingual-e5-small) 読み込み 2 秒 / 初回ダウンロード 70 秒
+- e5 系は `passage: ` / `query: ` の接頭辞が必要
+
 ## スクリーンショット
 
 - `docs/images/chat.png`: チャット画面 (曜日 → current_datetime、足し算→掛け算 → add / multiply)
@@ -145,7 +158,7 @@ while let Some(item) = stream.next().await {
 
 ## まだ書けていない (今後の検証で埋める)
 
-- 検証 2: ローカル埋め込み + SQLite (sqlite-vec) で RAG
+- 検証 2 の続き: RAG をチャットアプリのツール (`search_notes`) に組み込む
 - 検証 4: 配布 (MSI、モデル同梱 or 初回ダウンロード、最低スペック)。現状 exe (21MB) にモデルは入っておらず、2.3GB の GGUF を別フォルダから読む。`include_bytes!` で exe に埋め込めるか (rig-candle は `builder_from_gguf_bytes` で static バッファも受ける) も試したい
 - 検証 5: 同じ Agent を Ollama / クラウド LLM (Anthropic / Bedrock) に差し替えて比較 (速度・賢さ・コスト)
 - 「まとめ: 完全ローカルはどこまで実用か」の結論

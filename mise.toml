@@ -23,7 +23,10 @@ run         = "cargo run --release -p candle-agent --"
 [tasks."build:windows"]
 description = "デスクトップアプリと spike を Windows 向けにクロスビルドして dist/windows/ に置く"
 run = [
-  "cargo xwin build --release -p rig-local-chat -p candle-agent --target x86_64-pc-windows-msvc",
+  # xwin の SDK を一度取得させてから、fastembed (ONNX Runtime) のリンクに足りないライブラリを補う
+  "cargo xwin build --release -p candle-agent --target x86_64-pc-windows-msvc",
+  "bash scripts/fetch-directml-lib.sh",
+  "cargo xwin build --release -p rig-local-chat -p candle-agent -p rag-sqlite --target x86_64-pc-windows-msvc",
   "mkdir -p dist/windows && cp target/x86_64-pc-windows-msvc/release/*.exe dist/windows/",
 ]
 

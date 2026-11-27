@@ -21,9 +21,15 @@ use tauri::ipc::Channel;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tokio::sync::{Mutex, RwLock};
 
-const PREAMBLE: &str = "You are a helpful assistant running fully offline on the user's computer. \
-     Answer in Japanese. Use the provided tools for arithmetic and for the current date or time \
-     instead of guessing. Keep answers concise.";
+// 4B モデルは日付を聞かれるとツールを使わず推測で答えがちなので、知らないことを明示する
+const PREAMBLE: &str = "You are a helpful assistant running locally on the user's computer. \
+     Answer in Japanese and keep answers concise. \
+     You do NOT know today's date, the current time or the weekday: whenever the question depends on them, \
+     you MUST call the current_datetime tool first and answer from its result. \
+     For arithmetic, call the add / multiply tools step by step, waiting for each result \
+     before using it in the next call, instead of calculating in your head. \
+     For recent events or facts you are not sure about, call web_search, answer only from its results \
+     and show the source URLs.";
 
 /// GGUF のコンテキスト上限は 4096 トークン (Candle 0.11)。直近の数往復だけを履歴として渡す
 const MAX_TURNS_IN_HISTORY: usize = 3;
@@ -107,6 +113,7 @@ async fn send_message(message: String, on_event: Channel<ChatEvent>, state: Stat
         .tool(tools::Add)
         .tool(tools::Multiply)
         .tool(tools::CurrentDatetime)
+        .tool(tools::WebSearch)
         .build();
 
     let started = Instant::now();
@@ -181,7 +188,30 @@ async fn load_model_in_background(app: AppHandle) {
     let _ = app.emit("model-status", status);
 }
 
+/// リリースビルドはコンソールを持たないので、panic は記録なしで静かに終了してしまう。
+/// `%LOCALAPPDATA%\rig-local-chat\panic.log` に追記して、落ちた原因を後から追えるようにする
+fn install_panic_log() {
+    let Some(dir) = std::env::var_os("LOCALAPPDATA").map(|d| std::path::PathBuf::from(d).join("rig-local-chat")) else {
+        return;
+    };
+    let default_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        use std::io::Write;
+        let _ = std::fs::create_dir_all(&dir);
+        if let Ok(mut file) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(dir.join("panic.log"))
+        {
+            let backtrace = std::backtrace::Backtrace::force_capture();
+            let _ = writeln!(file, "[{}] {info}\n{backtrace}\n", chrono::Local::now().to_rfc3339());
+        }
+        default_hook(info);
+    }));
+}
+
 fn main() {
+    install_panic_log();
     tauri::Builder::default()
         .setup(|app| {
             // ウィンドウは設定ファイルではなくここで作る (起動時の環境変数で WebView2 の引数を足せるようにするため)
