@@ -36,15 +36,12 @@ mise run model:export     # モデルを Windows から見える .host-models/ �
 
 ```powershell
 # Windows 側: デスクトップアプリ (ダブルクリックでも可)。モデルは exe 隣の models\ か .host-models\ を探す
-.\dist\windowsig-local-chat.exe
+.\dist\windows\rig-local-chat.exe
 
 # Windows 側: CLI の spike (メモリ 6GB 強を使うので、Docker Desktop / WSL は止めておくと安全)
-powershell -ExecutionPolicy Bypass -File scripts
-un-windows.ps1                       # エージェント
-powershell -ExecutionPolicy Bypass -File scripts
-un-windows.ps1 "17 と 25 を掛けて"   # プロンプト指定
-powershell -ExecutionPolicy Bypass -File scripts
-un-windows.ps1 -Bench                # 計測
+powershell -ExecutionPolicy Bypass -File scripts\run-windows.ps1                       # エージェント
+powershell -ExecutionPolicy Bypass -File scripts\run-windows.ps1 "17 と 25 を掛けて"   # プロンプト指定
+powershell -ExecutionPolicy Bypass -File scripts\run-windows.ps1 -Bench                # 計測
 ```
 
 ## 検証ログ
