@@ -26,7 +26,7 @@ run = [
   # xwin の SDK を一度取得させてから、fastembed (ONNX Runtime) のリンクに足りないライブラリを補う
   "cargo xwin build --release -p candle-agent --target x86_64-pc-windows-msvc",
   "bash scripts/fetch-directml-lib.sh",
-  "cargo xwin build --release -p rig-local-chat -p candle-agent -p rag-sqlite --target x86_64-pc-windows-msvc",
+  "cargo xwin build --release -p rig-local-chat -p candle-agent -p rag-sqlite -p decider --target x86_64-pc-windows-msvc",
   "mkdir -p dist/windows && cp target/x86_64-pc-windows-msvc/release/*.exe dist/windows/",
 ]
 
@@ -34,6 +34,11 @@ run = [
 [tasks."model:export"]
 description = "MODEL_DIR のモデルを Windows から見える .host-models/ にコピーする (Windows では scripts/run-windows.ps1 がここを読む)"
 run         = "mkdir -p .host-models/qwen3-4b-q4-k-m && cp -v \"$MODEL_DIR\"/* .host-models/qwen3-4b-q4-k-m/"
+
+# llama.cpp の Windows 版 (exe) も取るので、Windows 側の Git Bash で実行してよい
+[tasks."decider:download"]
+description = "検証 6: 決定モデル d1-2B (GGUF) と llama.cpp (Windows CPU 版) を .host-models/ に取得する"
+run         = "bash scripts/fetch-decider.sh"
 
 [tasks.format]
 description = "rustfmt / taplo で整形する"

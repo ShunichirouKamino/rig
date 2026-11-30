@@ -92,9 +92,11 @@ function renderMarkdown(target, text, onRef) {
  * LLM の生成を流す command を呼び、結果を `output` に描画する。
  * `title` は出力欄の見出し、`onRef` は [番号] を押したときの処理、
  * `render(body, text, done)` を渡すと既定の Markdown 描画の代わりに使う。
+ * `needsModel: false` は Qwen3-4B を使わない command (決定モデルなど)。`thinking` は生成中の表示。
  */
-async function runInsight(output, title, command, args, onRef, render) {
-  if (!app.ready) {
+async function runInsight(output, title, command, args, onRef, render, options = {}) {
+  const { needsModel = true, thinking: thinkingText = "ローカル LLM が読んでいます" } = options;
+  if (needsModel && !app.ready) {
     output.hidden = false;
     output.replaceChildren(el("p", "error-text", "先に右上の「モデルを読み込む」を押してください。"));
     return;
@@ -110,7 +112,7 @@ async function runInsight(output, title, command, args, onRef, render) {
   close.addEventListener("click", () => (output.hidden = true));
   head.append(close);
   const body = el("div", "output-body");
-  const thinking = el("div", "thinking", "ローカル LLM が読んでいます");
+  const thinking = el("div", "thinking", thinkingText);
   output.replaceChildren(head, body, thinking);
   output.scrollIntoView({ behavior: "smooth", block: "nearest" });
 

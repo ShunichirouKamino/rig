@@ -8,10 +8,12 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use serde::Serialize;
+use serde_json::json;
 use tauri::State;
 use tauri::ipc::Channel;
 use walkdir::WalkDir;
 
+use crate::decider::Decider;
 use crate::llm::{INPUT_BUDGET_CHARS, stream_oneshot};
 use crate::{AppState, ChatEvent};
 
@@ -144,6 +146,99 @@ pub async fn analyze_folder(on_event: Channel<ChatEvent>, state: State<'_, AppSt
         llm_digest(&report, INPUT_BUDGET_CHARS),
     );
     stream_oneshot(model, preamble, prompt, &on_event).await
+}
+
+/// 決定モデルの答えのうち、最も高い確率がこれ未満なら「迷っている」とみなして「確認」に回す。
+/// 確率は較正済みという触れ込みだが、閾値は自分のデータで決めるよう model card にある (検証 6 のデモフォルダで決めた値)
+const DECIDER_MIN_CONFIDENCE: f64 = 0.5;
+
+/// 直近の走査結果を決定モデル (d1-2B) に仕分けさせる。Qwen3-4B の読み込みは要らない。
+///
+/// 候補ごとに「概要 + その候補 1 行」を状態にして `choice` で聞き、答えを `analyze_folder` と同じ
+/// 「[番号] 判定 理由」の行にして流す (画面の仕分け表示をそのまま使う)
+#[tauri::command]
+pub async fn decide_folder(on_event: Channel<ChatEvent>, state: State<'_, AppState>) -> Result<(), String> {
+    let report = state
+        .last_scan
+        .lock()
+        .await
+        .clone()
+        .ok_or("先にフォルダを走査してください")?;
+    if report.candidates.is_empty() {
+        return Err("候補がありません".into());
+    }
+    let started = std::time::Instant::now();
+    let decider = Decider::start()
+        .await
+        .map_err(|e| format!("決定モデルを起動できません: {e:#}"))?;
+    let result = decide_all(&decider, &report, &on_event).await;
+    decider.stop().await;
+    result?;
+    on_event
+        .send(ChatEvent::Done {
+            elapsed_secs: started.elapsed().as_secs_f64(),
+        })
+        .map_err(|e| e.to_string())
+}
+
+async fn decide_all(decider: &Decider, report: &ScanReport, on_event: &Channel<ChatEvent>) -> Result<(), String> {
+    let overview = format!(
+        "ユーザーの PC のフォルダ走査結果。削除は人が手で行う。\n対象: {}\nファイル {} 個 / 合計 {}\n\
+         候補 (番号 | 種類 | 場所 | サイズ | 最終更新 | 機械的な判定理由):\n",
+        report.root,
+        report.total_files,
+        human(report.total_bytes),
+    );
+    let criteria = json!({
+        "delete": "消してよい。再生成できる依存・ビルド成果物、展開済みのアーカイブ、インストール済みのインストーラ、\
+                   途中で止まったダウンロード、ロックファイルなどの残骸",
+        "check": "人が確認してから決める。重複 (どちらが原本か分からない)、個人が作ったかもしれないデータ",
+        "keep": "残す。写真・書類・録画など、個人が作った大事なデータ",
+    });
+    let mut deletes = Vec::new();
+    for c in report.candidates.iter().take(LLM_CANDIDATES) {
+        let question = json!({ "verdict": {
+            "type": "choice",
+            "instructions": format!("候補 [{}] 「{}」をどうすべきか", c.id, c.relative),
+            "criteria": criteria,
+        }});
+        let answers = decider
+            .ask(&format!("{overview}{}", candidate_line(c)), question)
+            .await
+            .map_err(|e| format!("{e:#}"))?;
+        let p = |key: &str| answers["verdict"]["probabilities"][key].as_f64().unwrap_or_default();
+        let (delete, check, keep) = (p("delete"), p("check"), p("keep"));
+        let top = delete.max(check).max(keep);
+        let (verdict, note) = if top < DECIDER_MIN_CONFIDENCE {
+            ("確認", " (迷いが大きいので確認に回した)")
+        } else if top == delete {
+            ("消す", "")
+        } else if top == check {
+            ("確認", "")
+        } else {
+            ("残す", "")
+        };
+        if verdict == "消す" {
+            deletes.push((c.size, c.id));
+        }
+        send(
+            on_event,
+            format!(
+                "[{}] {verdict} 確率 消す {delete:.2} / 確認 {check:.2} / 残す {keep:.2}{note}\n",
+                c.id
+            ),
+        )?;
+    }
+    deletes.sort_by_key(|&(size, _)| std::cmp::Reverse(size));
+    let priority: Vec<String> = deletes.iter().take(3).map(|(_, id)| format!("[{id}]")).collect();
+    if !priority.is_empty() {
+        send(on_event, format!("優先: {}\n", priority.join(" ")))?;
+    }
+    Ok(())
+}
+
+fn send(on_event: &Channel<ChatEvent>, text: String) -> Result<(), String> {
+    on_event.send(ChatEvent::Text { text }).map_err(|e| e.to_string())
 }
 
 /// 候補の場所をエクスプローラーで開く (Windows はその項目を選択した状態で開く)。直近の走査結果の候補だけを受け付ける
@@ -411,6 +506,20 @@ fn human(bytes: u64) -> String {
     }
 }
 
+/// 候補 1 件の説明 (番号 | 種類 | 場所 | サイズ | 最終更新 | 機械的な判定理由)
+fn candidate_line(c: &Candidate) -> String {
+    format!(
+        "[{}] {} | {}{} | {} | {} | {}\n",
+        c.id,
+        c.category_label,
+        c.relative,
+        if c.is_dir { "\\" } else { "" },
+        human(c.size),
+        c.age_days.map(|d| format!("{d}日前")).unwrap_or_else(|| "-".into()),
+        c.reason,
+    )
+}
+
 /// LLM に渡す材料: 概要 + 大きい順の候補
 fn llm_digest(report: &ScanReport, budget: usize) -> String {
     let mut text = format!(
@@ -427,16 +536,7 @@ fn llm_digest(report: &ScanReport, budget: usize) -> String {
             .join(", "),
     );
     for c in report.candidates.iter().take(LLM_CANDIDATES) {
-        let line = format!(
-            "[{}] {} | {}{} | {} | {} | {}\n",
-            c.id,
-            c.category_label,
-            c.relative,
-            if c.is_dir { "\\" } else { "" },
-            human(c.size),
-            c.age_days.map(|d| format!("{d}日前")).unwrap_or_else(|| "-".into()),
-            c.reason,
-        );
+        let line = candidate_line(c);
         if text.chars().count() + line.chars().count() > budget {
             break;
         }

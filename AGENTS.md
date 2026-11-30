@@ -8,6 +8,7 @@
 - `spikes/<name>/`: 検証ごとの使い捨て crate。1 つの検証で 1 つの問いに答える
 - `apps/desktop/`: Tauri 2 のデスクトップアプリ (Rust: `src/`、画面: `ui/` の素の HTML/JS。ビルドなしでそのまま埋め込む)
   - ポータルから チャット (`main.rs`) / Claude Code ウォッチャー (`watch.rs`) / フォルダ整理 (`folder.rs`) を選ぶ。LLM の 1 回生成は `llm.rs`
+  - 選択肢が決まっている判断は決定モデル d1-2B (`decider.rs`) に任せる。llama-server をサイドカーとして使うたびに起動・停止する
   - 小さいモデルの出力を画面で使うときは、固定形式で答えさせて画面側で解析する (自由記述の Markdown は崩れる)
   - フォルダ整理はファイルを消さない。開くのは直近の走査結果に含まれるパスだけ
 - `scripts/`: モデル取得などの補助スクリプト
@@ -23,6 +24,7 @@ mise run model:download   # Qwen3-4B GGUF を取得 (約 2.3GiB)
 mise run spike:candle     # 検証 1 をコンテナ内で実行 (遅い。計測は Windows 実機で)
 mise run build:windows    # Windows 向け exe を dist/windows/ に作る
 mise run model:export     # モデルを .host-models/ (Windows から見える) に書き出す
+mise run decider:download # 決定モデル d1-2B と llama.cpp (Windows CPU 版) を .host-models/ に取得
 mise run lint
 mise run format
 mise run test

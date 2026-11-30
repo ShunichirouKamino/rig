@@ -7,6 +7,7 @@ const folder = (() => {
   const summary = document.getElementById("folder-summary");
   const actions = document.getElementById("folder-actions");
   const analyze = document.getElementById("folder-analyze");
+  const decide = document.getElementById("folder-decide");
   const output = document.getElementById("folder-output");
   const filters = document.getElementById("folder-filters");
   const list = document.getElementById("folder-list");
@@ -17,6 +18,7 @@ const folder = (() => {
   function updateControls() {
     scanButton.disabled = scanning;
     analyze.disabled = app.generating || scanning || !report;
+    decide.disabled = app.generating || scanning || !report;
   }
 
   async function scan() {
@@ -219,6 +221,13 @@ const folder = (() => {
 
   analyze.addEventListener("click", () =>
     runInsight(output, "LLM による仕分け", "analyze_folder", {}, focusCandidate, renderVerdicts),
+  );
+  // 決定モデルは別プロセス (llama-server) で動くので、Qwen3-4B の読み込みを待たない
+  decide.addEventListener("click", () =>
+    runInsight(output, "決定モデル (d1-2B) による仕分け", "decide_folder", {}, focusCandidate, renderVerdicts, {
+      needsModel: false,
+      thinking: "決定モデルが判定しています",
+    }),
   );
   app.listeners.push(updateControls);
   let initialized = false;

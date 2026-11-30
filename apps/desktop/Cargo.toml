@@ -14,8 +14,8 @@ anyhow  = { workspace = true }
 chrono  = "0.4"
 futures = "0.3"
 memmap2 = "0.9"
-# web_search ツール (DuckDuckGo の HTML 版を取得して解析する。個人検証用)
-reqwest    = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+# web_search ツール (DuckDuckGo の HTML 版を取得して解析する。個人検証用) と、決定モデル (llama-server) への問い合わせ
+reqwest    = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 scraper    = "0.22"
 rig        = { workspace = true, features = ["candle"] }
 serde      = { version = "1", features = ["derive"] }
@@ -27,7 +27,8 @@ sysinfo = "0.40"
 tauri = { version = "2", features = ["custom-protocol"] }
 # フォルダ整理: フォルダ選択ダイアログ
 tauri-plugin-dialog = "2"
-tokio               = { workspace = true, features = ["sync"] }
-url                 = "2"
+# process: 決定モデルの llama-server をサイドカーとして起動する
+tokio = { workspace = true, features = ["process", "sync", "time"] }
+url   = "2"
 # フォルダ整理: 走査
 walkdir = "2"

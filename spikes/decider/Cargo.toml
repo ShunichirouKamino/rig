@@ -1,0 +1,15 @@
+[package]
+name                   = "decider"
+version                = "0.0.0"
+edition.workspace      = true
+rust-version.workspace = true
+license.workspace      = true
+publish.workspace      = true
+
+[dependencies]
+anyhow     = { workspace = true }
+reqwest    = { version = "0.12", default-features = false, features = ["json"] }
+serde      = { version = "1", features = ["derive"] }
+serde_json = "1"
+sysinfo    = "0.40"
+tokio      = { workspace = true, features = ["process", "time"] }

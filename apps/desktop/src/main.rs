@@ -7,6 +7,7 @@
 // リリースビルドではコンソールウィンドウを出さない
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod decider;
 mod folder;
 mod llm;
 mod model;
@@ -262,6 +263,7 @@ fn main() {
             folder::known_folders,
             folder::scan_folder,
             folder::analyze_folder,
+            folder::decide_folder,
             folder::open_in_explorer
         ])
         .run(tauri::generate_context!())

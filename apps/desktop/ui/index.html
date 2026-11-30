@@ -102,8 +102,12 @@
         <div class="toolbar" id="folder-known"></div>
         <div id="folder-summary" class="summary" hidden></div>
         <div class="toolbar" id="folder-actions" hidden>
+          <button id="folder-decide" class="llm" type="button">決定モデルで仕分ける (速い)</button>
           <button id="folder-analyze" class="llm" type="button">LLM に仕分けてもらう</button>
-          <span class="meta">大きい順の上位候補を渡します。判断はあくまで参考に。削除はエクスプローラーで手作業で。</span>
+          <span class="meta">
+            大きい順の上位候補を渡します。決定モデル (d1-2B) は選択肢の確率だけを返し、モデルの読み込みは不要。
+            LLM (Qwen3-4B) は理由も書きますが遅い。判断はあくまで参考に。削除はエクスプローラーで手作業で。
+          </span>
         </div>
         <div id="folder-output" class="output" hidden></div>
         <div class="toolbar" id="folder-filters" hidden></div>
