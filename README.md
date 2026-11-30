@@ -14,6 +14,7 @@ Ollama などの外部サーバーを立てず、アプリのバイナリの中�
 | — | ポータル + デモ (Claude Code ウォッチャー / フォルダ整理) | `apps/desktop` | 済 (下記「4.」) |
 | 5 | 比較: 同じ Agent を Ollama / クラウド LLM に差し替える | — | 未着手 |
 | 6 | 選択肢が決まった判断を決定モデル (d1-2B) に任せ、LLM より速く・軽くできるか | `spikes/decider`, `apps/desktop` | 済 (下記「6.」) |
+| 7 | d1-2B の ONNX 版を ort でプロセス内に読み込めるか (サイドカーをやめられるか) | `spikes/d1-onnx` | 読み込み・計算は済。前後処理の移植は未着手 (下記「7.」) |
 
 ## 前提
 
@@ -168,3 +169,40 @@ powershell -ExecutionPolicy Bypass -File scripts\run-windows.ps1 -Bench         
   - llama-server は Windows ではコンソールウィンドウを出すので `CREATE_NO_WINDOW` で起動する
 
 ![決定モデルで仕分け](docs/images/folder-decider.png)
+
+### 7. d1-2B の ONNX 版をプロセス内 (ort) で動かせるか
+
+`spikes/d1-onnx` (ワークスペース外、下記)。検証 6 のサイドカー (llama-server) をやめ、exe の中に戻せるかの下調べ。
+
+- [LiquidAI/d1-2B-ONNX](https://huggingface.co/LiquidAI/d1-2B-ONNX) の `decoder_q4` (1.74GB) を使う。グラフは opset 21 + `com.microsoft` の拡張演算
+  (`GroupQueryAttention` / `MultiHeadAttention` / `MatMulNBits` / `GatherBlockQuantized` / `RotaryEmbedding`)
+- **ONNX Runtime の版で読めるかが決まる** (Python の onnxruntime で確認):
+
+| ONNX Runtime | 結果 | 対応する Rust の ort |
+|---|---|---|
+| 1.20.1 | 読めない (`GatherBlockQuantized` の `bits` 属性を知らない) | rc.9 (今の fastembed 経由) |
+| 1.22.1 | 読めない (同上) | rc.10 |
+| 1.23.2 / 1.24.4 / 1.25.1 / 1.26.0 / 1.32.0 | 読めて計算できる | rc.11 以降 (rc.15 は 1.31) |
+
+- **Rust (ort `=2.0.0-rc.15`、ONNX Runtime 1.31 を静的リンク) で exe の中に読み込めた**。cargo-xwin でそのままビルドでき、exe は 22MB
+  - 読み込み 6.3 秒、ワーキングセット 2.2〜2.4GB
+  - 256 トークン (状態 + 質問 1 つ) の前向き計算 0.9〜1.2 秒、logits `[1, 128000]` が有限値で出る
+  - 入力はダミー (適当なトークン列)。**答えが正しいかはまだ見ていない**
+- **同じワークスペースには置けない**: rig-fastembed 0.47.1 → fastembed 4.x が ort を `=2.0.0-rc.9` に固定している。
+  ort-sys は 1 つの lockfile に 1 版しか置けないので、`spikes/d1-onnx` は `exclude` して単独でビルドする。
+  アプリに入れるなら、RAG (fastembed) 側を fastembed 7.x (ort rc.15) に上げ、rig の fastembed 連携を使わず自前でつなぐ必要がある
+- 残る仕事 (前後処理の移植、`prompt.py` などの Python から):
+  - 前処理: 状態と質問を所定の書式 (チャットテンプレート、選択肢に A/B/C の符号) で 1 行に詰め、`question_ids` (状態は -1、k 番目の質問は k) と答えを読む位置 `slot_positions` を作る
+  - 後処理 (choice の場合は小さい): 答えの位置の logits から各符号のトークン (`A` と ` A` など) の最大値を取り、温度 (`calibration.json` の既定 1.337) で割って softmax
+  - 書式が 1 文字でもずれるとエラーにならず確率がずれるので、llama-server (検証 6) を正解役にして同じ質問の確率を突き合わせる
+- 比較 (デモフォルダ 1 件あたり):
+
+| | llama-server (サイドカー、GGUF Q4_K_M) | ort (プロセス内、ONNX q4) |
+|---|---:|---:|
+| 配布物 | llama-server.exe + DLL 群 + 1.1GB | exe に同梱 (22MB) + 1.74GB |
+| 読み込み | 1.1〜1.8 秒 | 6.3 秒 |
+| 1 問 | 約 1 秒 | 0.9〜1.2 秒 (ダミー入力) |
+| メモリ | 1.9GB | 2.2〜2.4GB |
+| 前後処理 | llama.cpp が持っている | 自前で移植 |
+
+ビルド (devcontainer): `cd spikes/d1-onnx && CARGO_TARGET_DIR=../../target/d1-onnx cargo xwin build --release --target x86_64-pc-windows-msvc`

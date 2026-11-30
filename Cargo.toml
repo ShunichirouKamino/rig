@@ -1,6 +1,8 @@
 [workspace]
 resolver = "3"
 members  = ["apps/*", "spikes/*"]
+# ort の版が衝突するため単独でビルドする (spikes/d1-onnx/Cargo.toml 参照)
+exclude = ["spikes/d1-onnx"]
 
 [workspace.package]
 edition      = "2024"

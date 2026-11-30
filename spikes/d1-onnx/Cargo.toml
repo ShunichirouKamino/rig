@@ -1,0 +1,16 @@
+# ワークスペースから外している: rig-fastembed 0.47.1 → fastembed 4.x が ort を =2.0.0-rc.9 (ONNX Runtime 1.20) に固定しており、
+# d1-2B の ONNX 版に要る ONNX Runtime 1.23 以上 (ort rc.11 以降) と同じ lockfile に共存できない (検証 7)
+[package]
+name         = "d1-onnx"
+version      = "0.0.0"
+edition      = "2024"
+rust-version = "1.97.1"
+license      = "MIT"
+publish      = false
+
+[workspace]
+
+[dependencies]
+anyhow = "1"
+# rc.15 は ONNX Runtime 1.31。xwin でも静的リンクできるようビルド済みバイナリを使う (既定)
+ort = "=2.0.0-rc.15"
