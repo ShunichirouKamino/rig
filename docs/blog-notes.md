@@ -62,7 +62,19 @@
 | 得意 | LLM の文章生成 (KV キャッシュ、量子化の種類が豊富) | 分類・埋め込みなど 1 回で答えが出る推論 |
 | 今回 | Qwen3-4B (Candle)、d1-2B (llama.cpp) | multilingual-e5-small (fastembed) |
 
-- 決定モデルは「1 回の推論で確率を返す」ので、本来 ONNX と相性がよい。d1 の ONNX 版があればプロセス内に戻せるかもしれない (未確認)
+- 決定モデルは「1 回の推論で確率を返す」ので、本来 ONNX と相性がよい → d1 の ONNX 版を調べた (下記)
+
+### d1-2B の ONNX 版 (2026-11-30 調査)
+
+- **公式にある**: [LiquidAI/d1-2B-ONNX](https://huggingface.co/LiquidAI/d1-2B-ONNX)。CPU 向けは `decoder_q4` (データ 1.74GB) / `decoder_q8` (2.13GB)。画像用の vision encoder は別ファイルなので、文字だけなら decoder だけでよい
+  - 有志のテキスト専用版もある: [electroglyph/d1-2B-onnx](https://huggingface.co/electroglyph/d1-2B-onnx) (cpu-int8 約 2.3GB、noul / choice / score のみ)
+- **ただし「計算方法ごと入っている」のは前向き計算 (decoder) まで**。グラフの入出力は
+  `input_ids` / `attention_mask` / `position_ids` / `question_ids` (状態は -1、k 番目の質問は k) / `slot_positions` → 答えの位置の `logits`
+- 「状態と質問を 1 行に詰める」前処理と、「logits を選択肢の確率にする」後処理はグラフの外 (同梱の Python: `prompt.py` 761 行、`slots.py`、`calibration.py` + `calibration.json`)。
+  Rust でプロセス内に戻すには、この部分を移植する必要がある。choice だけなら一部で済むが、選択肢の符号 (option codes) と別名、較正 (温度) を正しく再現しないと**黙って確率がずれる**
+- 確かめ方はある: 同じ質問を llama-server (正解役) と ONNX 版に投げて確率を突き合わせる → 記事ネタ「サイドカーをテストの正解役にして移植する」
+- サイズはむしろ増える (GGUF Q4_K_M 1.1GB → ONNX q4 1.74GB)。ONNX Runtime の版 (fastembed が使う ort rc.9 に同梱の版) でこのグラフが動くかも未確認
+- 「GGUF は入れ物、ONNX は計算方法ごと」の例外として書ける: ONNX でも**モデル固有の前後処理はファイルに入らない**ことがある
 
 ### サイドカー = アプリ専用の付き人プロセス
 
